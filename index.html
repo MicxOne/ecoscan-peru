@@ -1,0 +1,156 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EcoScan Perú - Reconocimiento</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #E8F5E9;
+      color: #174D25;
+      text-align: center;
+      padding: 20px;
+    }
+
+    h2 { color: #176B2C; }
+
+    button, input {
+      margin: 12px auto;
+      padding: 12px;
+      font-size: 16px;
+    }
+
+    button {
+      background: #287D35;
+      color: white;
+      border: none;
+      border-radius: 8px;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+      max-height: 280px;
+      margin: 15px auto;
+      border-radius: 10px;
+    }
+
+    #resultado {
+      font-size: 19px;
+      font-weight: bold;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <h2>EcoScan Perú</h2>
+  <p>Selecciona o toma una fotografía de una especie.</p>
+
+  <input
+    type="file"
+    id="foto"
+    accept="image/*"
+    capture="environment"
+  >
+
+  <img id="vista" alt="Vista previa" hidden>
+
+  <br>
+  <button id="identificar" disabled onclick="identificar()">
+    Identificar especie
+  </button>
+
+  <p id="estado">Cargando inteligencia artificial...</p>
+  <div id="resultado"></div>
+
+  <script>
+    const URL_MODELO =
+      "https://teachablemachine.withgoogle.com/models/vVzen0Jow/";
+
+    let modelo = null;
+
+    async function cargarModelo() {
+      try {
+        modelo = await tmImage.load(
+          URL_MODELO + "model.json",
+          URL_MODELO + "metadata.json"
+        );
+
+        document.getElementById("estado").textContent =
+          "Modelo listo. Selecciona una fotografía.";
+
+        document.getElementById("identificar").disabled = false;
+      } catch (error) {
+        document.getElementById("estado").textContent =
+          "No se pudo cargar el modelo. Comprueba tu conexión.";
+        console.error(error);
+      }
+    }
+
+    document.getElementById("foto").addEventListener("change", function(event) {
+      const archivo = event.target.files[0];
+
+      if (!archivo) return;
+
+      const imagen = document.getElementById("vista");
+      imagen.src = URL.createObjectURL(archivo);
+      imagen.hidden = false;
+
+      document.getElementById("resultado").textContent = "";
+    });
+
+    async function identificar() {
+      const imagen = document.getElementById("vista");
+
+      if (!modelo || !imagen.src) {
+        document.getElementById("estado").textContent =
+          "Primero selecciona una fotografía.";
+        return;
+      }
+
+      document.getElementById("estado").textContent =
+        "Analizando fotografía...";
+
+      try {
+        const predicciones = await modelo.predict(imagen);
+
+        predicciones.sort((a, b) => b.probability - a.probability);
+
+        const mejor = predicciones[0];
+        const confianza = (mejor.probability * 100).toFixed(1);
+
+        let mensaje;
+
+        if (mejor.probability < 0.55 ||
+            mejor.className.toLowerCase().includes("otro")) {
+          mensaje = "No se pudo identificar una especie con suficiente confianza.";
+        } else {
+          mensaje = mejor.className + " - " + confianza + "%";
+        }
+
+        document.getElementById("resultado").textContent = mensaje;
+        document.getElementById("estado").textContent = "Análisis terminado.";
+
+        if (window.AppInventor &&
+            typeof window.AppInventor.setWebViewString === "function") {
+          window.AppInventor.setWebViewString(mensaje);
+        }
+
+      } catch (error) {
+        document.getElementById("estado").textContent =
+          "Ocurrió un error al analizar la fotografía.";
+        console.error(error);
+      }
+    }
+
+    cargarModelo();
+  </script>
+</body>
+</html>
