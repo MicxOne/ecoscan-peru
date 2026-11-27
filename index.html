@@ -105,7 +105,15 @@
 
       document.getElementById("resultado").textContent = "";
     });
+function recibirFotoDesdeAppInventor(ruta) {
+  const imagen = document.getElementById("vista");
 
+  imagen.src = ruta;
+  imagen.hidden = false;
+
+  document.getElementById("resultado").textContent =
+    "Fotografía recibida. Lista para identificar.";
+}
     async function identificar() {
       const imagen = document.getElementById("vista");
 
